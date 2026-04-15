@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VPN Manager - Global Server Network</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      background: rgba(15, 23, 42, 0.95);
+      border-bottom: 1px solid #334155;
+      padding: 1.5rem 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 1rem;
+    }
+
+    header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: #06b6d4;
+      margin-bottom: 0.5rem;
+    }
+
+    header p {
+      color: #94a3b8;
+      font-size: 0.875rem;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin: 2rem 0;
+    }
+
+    .stat-card {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid #334155;
+      border-radius: 0.5rem;
+      padding: 1.5rem;
+      backdrop-filter: blur(10px);
+    }
+
+    .stat-card h3 {
+      color: #94a3b8;
+      font-size: 0.875rem;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #06b6d4;
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      margin: 2rem 0;
+    }
+
+    .section {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid #334155;
+      border-radius: 0.5rem;
+      padding: 1.5rem;
+      backdrop-filter: blur(10px);
+    }
+
+    .section h2 {
+      font-size: 1.25rem;
+      margin-bottom: 1rem;
+      color: #06b6d4;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    #map {
+      height: 400px;
+      border-radius: 0.5rem;
+      border: 1px solid #334155;
+    }
+
+    .servers-list {
+      max-height: 600px;
+      overflow-y: auto;
+    }
+
+    .server-item {
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid #334155;
+      border-radius: 0.375rem;
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .server-item:hover {
+      background: rgba(6, 182, 212, 0.1);
+      border-color: #06b6d4;
+      transform: translateX(4px);
+    }
+
+    .server-item.selected {
+      background: rgba(6, 182, 212, 0.15);
+      border-color: #06b6d4;
+    }
+
+    .server-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .server-name {
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    .server-status {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      margin-right: 0.5rem;
+    }
+
+    .server-info {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+      color: #94a3b8;
+      margin-top: 0.5rem;
+    }
+
+    .info-item {
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .load-bar {
+      background: #334155;
+      height: 4px;
+      border-radius: 2px;
+      margin-top: 0.5rem;
+      overflow: hidden;
+    }
+
+    .load-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #06b6d4);
+      border-radius: 2px;
+      transition: width 0.3s ease;
+    }
+
+    .auth-section {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid #334155;
+      border-radius: 0.5rem;
+      padding: 1.5rem;
+      margin: 2rem 0;
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    input {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid #334155;
+      border-radius: 0.375rem;
+      padding: 0.75rem;
+      color: #e2e8f0;
+      font-size: 0.875rem;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #06b6d4;
+      background: rgba(15, 23, 42, 0.95);
+    }
+
+    button {
+      background: linear-gradient(135deg, #06b6d4, #0891b2);
+      border: none;
+      border-radius: 0.375rem;
+      padding: 0.75rem 1rem;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-size: 0.875rem;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 16px rgba(6, 182, 212, 0.3);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .message {
+      padding: 1rem;
+      border-radius: 0.375rem;
+      margin-bottom: 1rem;
+      font-size: 0.875rem;
+    }
+
+    .message.success {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid #10b981;
+      color: #10b981;
+    }
+
+    .message.error {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid #ef4444;
+      color: #ef4444;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid #334155;
+    }
+
+    .tab {
+      padding: 0.75rem 1rem;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+
+    .tab.active {
+      color: #06b6d4;
+      border-bottom-color: #06b6d4;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    @media (max-width: 1024px) {
+      .content {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .stats-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      header h1 {
+        font-size: 1.25rem;
+      }
+    }
+
+    .loading {
+      text-align: center;
+      padding: 2rem;
+      color: #94a3b8;
+    }
+
+    .spinner {
+      border: 2px solid #334155;
+      border-top: 2px solid #06b6d4;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 1rem;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>🌐 VPN Manager</h1>
+      <p>Global VPN Server Network - View Locations & Connect Securely</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Statistics -->
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card">
+        <h3>Total Servers</h3>
+        <div class="value" id="totalServers">-</div>
+      </div>
+      <div class="stat-card">
+        <h3>Online Servers</h3>
+        <div class="value" id="onlineServers">-</div>
+      </div>
+      <div class="stat-card">
+        <h3>Total Users</h3>
+        <div class="value" id="totalUsers">-</div>
+      </div>
+      <div class="stat-card">
+        <h3>Average Load</h3>
+        <div class="value" id="avgLoad">-</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('map')">📍 Server Map</button>
+      <button class="tab" onclick="switchTab('list')">📋 Server List</button>
+      <button class="tab" onclick="switchTab('auth')">🔐 Authentication</button>
+    </div>
+
+    <!-- Map Tab -->
+    <div id="map-tab" class="tab-content active">
+      <div class="section">
+        <h2>🗺️ Global Server Locations</h2>
+        <div id="map"></div>
+      </div>
+    </div>
+
+    <!-- List Tab -->
+    <div id="list-tab" class="tab-content">
+      <div class="section">
+        <h2>📋 Available VPN Servers</h2>
+        <div class="servers-list" id="serversList">
+          <div class="loading">
+            <div class="spinner"></div>
+            Loading servers...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Auth Tab -->
+    <div id="auth-tab" class="tab-content">
+      <div class="auth-section">
+        <h2>🔐 User Authentication</h2>
+        <div id="authMessage"></div>
+
+        <div class="tabs" style="border-bottom: 1px solid #334155; margin-bottom: 1.5rem;">
+          <button class="tab active" onclick="switchAuthTab('login')">Login</button>
+          <button class="tab" onclick="switchAuthTab('register')">Register</button>
+        </div>
+
+        <!-- Login Form -->
+        <div id="login-form" class="tab-content active">
+          <form class="auth-form" onsubmit="handleLogin(event)">
+            <input type="email" placeholder="Email" id="loginEmail" required>
+            <input type="password" placeholder="Password" id="loginPassword" required>
+            <button type="submit">Login</button>
+          </form>
+        </div>
+
+        <!-- Register Form -->
+        <div id="register-form" class="tab-content">
+          <form class="auth-form" onsubmit="handleRegister(event)">
+            <input type="text" placeholder="Full Name" id="registerName" required>
+            <input type="email" placeholder="Email" id="registerEmail" required>
+            <input type="password" placeholder="Password" id="registerPassword" required>
+            <button type="submit">Register</button>
+          </form>
+        </div>
+
+        <!-- User Profile -->
+        <div id="userProfile" style="display: none;">
+          <h3 style="color: #06b6d4; margin-bottom: 1rem;">Your Profile</h3>
+          <div style="background: rgba(15, 23, 42, 0.5); padding: 1rem; border-radius: 0.375rem; margin-bottom: 1rem;">
+            <p><strong>Name:</strong> <span id="profileName"></span></p>
+            <p><strong>Email:</strong> <span id="profileEmail"></span></p>
+            <p><strong>Plan:</strong> <span id="profilePlan"></span></p>
+          </div>
+          <button onclick="logout()">Logout</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const API_URL = 'http://localhost:3001/api';
+    let map;
+    let servers = [];
+    let token = localStorage.getItem('vpn_token');
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      loadServers();
+      loadStats();
+      initMap();
+      if (token) {
+        loadUserProfile();
+      }
+    });
+
+    // Load servers
+    async function loadServers() {
+      try {
+        const response = await fetch(`${API_URL}/servers`);
+        const data = await response.json();
+        servers = data.data || [];
+        renderServersList();
+        addServerMarkers();
+      } catch (error) {
+        console.error('Failed to load servers:', error);
+      }
+    }
+
+    // Load statistics
+    async function loadStats() {
+      try {
+        const response = await fetch(`${API_URL}/stats`);
+        const data = await response.json();
+        const stats = data.data;
+
+        document.getElementById('totalServers').textContent = stats.totalServers;
+        document.getElementById('onlineServers').textContent = stats.onlineServers;
+        document.getElementById('totalUsers').textContent = stats.totalUsers.toLocaleString();
+        document.getElementById('avgLoad').textContent = stats.avgLoad + '%';
+      } catch (error) {
+        console.error('Failed to load stats:', error);
+      }
+    }
+
+    // Render servers list
+    function renderServersList() {
+      const container = document.getElementById('serversList');
+      container.innerHTML = servers.map(server => `
+        <div class="server-item" onclick="selectServer('${server.id}')">
+          <div class="server-header">
+            <span class="server-name">
+              <span class="server-status"></span>${server.name}, ${server.country}
+            </span>
+            <span style="font-size: 0.75rem; color: #94a3b8;">${server.region}</span>
+          </div>
+          <div class="server-info">
+            <div class="info-item">
+              <span>Users:</span>
+              <span>${server.users}/${server.maxUsers}</span>
+            </div>
+            <div class="info-item">
+              <span>Load:</span>
+              <span>${server.load}%</span>
+            </div>
+            <div class="info-item">
+              <span>Bandwidth:</span>
+              <span>${server.bandwidth}</span>
+            </div>
+            <div class="info-item">
+              <span>Protocol:</span>
+              <span>${server.protocol}</span>
+            </div>
+          </div>
+          <div class="load-bar">
+            <div class="load-fill" style="width: ${server.load}%"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Initialize map
+    function initMap() {
+      map = L.map('map').setView([20, 0], 2);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19,
+      }).addTo(map);
+    }
+
+    // Add server markers to map
+    function addServerMarkers() {
+      servers.forEach(server => {
+        const marker = L.circleMarker([server.latitude, server.longitude], {
+          radius: 8 + (server.load / 10),
+          fillColor: '#06b6d4',
+          color: '#0891b2',
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.7,
+        }).addTo(map);
+
+        marker.bindPopup(`
+          <strong>${server.name}</strong><br>
+          ${server.country}<br>
+          Load: ${server.load}%<br>
+          Users: ${server.users}/${server.maxUsers}
+        `);
+      });
+    }
+
+    // Select server
+    function selectServer(serverId) {
+      document.querySelectorAll('.server-item').forEach(item => {
+        item.classList.remove('selected');
+      });
+      event.target.closest('.server-item').classList.add('selected');
+    }
+
+    // Switch tabs
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      document.querySelectorAll('.tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+
+      document.getElementById(tabName + '-tab').classList.add('active');
+      event.target.classList.add('active');
+    }
+
+    // Switch auth tabs
+    function switchAuthTab(tabName) {
+      document.getElementById('login-form').classList.remove('active');
+      document.getElementById('register-form').classList.remove('active');
+      document.getElementById(tabName + '-form').classList.add('active');
+
+      document.querySelectorAll('.auth-section .tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      event.target.classList.add('active');
+    }
+
+    // Handle login
+    async function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+
+      try {
+        const response = await fetch(`${API_URL}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          localStorage.setItem('vpn_token', data.token);
+          token = data.token;
+          showMessage('Login successful!', 'success');
+          loadUserProfile();
+        } else {
+          showMessage(data.error || 'Login failed', 'error');
+        }
+      } catch (error) {
+        showMessage('Login error: ' + error.message, 'error');
+      }
+    }
+
+    // Handle register
+    async function handleRegister(e) {
+      e.preventDefault();
+      const name = document.getElementById('registerName').value;
+      const email = document.getElementById('registerEmail').value;
+      const password = document.getElementById('registerPassword').value;
+
+      try {
+        const response = await fetch(`${API_URL}/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, password }),
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          localStorage.setItem('vpn_token', data.token);
+          token = data.token;
+          showMessage('Registration successful!', 'success');
+          loadUserProfile();
+        } else {
+          showMessage(data.error || 'Registration failed', 'error');
+        }
+      } catch (error) {
+        showMessage('Registration error: ' + error.message, 'error');
+      }
+    }
+
+    // Load user profile
+    async function loadUserProfile() {
+      if (!token) return;
+
+      try {
+        const response = await fetch(`${API_URL}/user/profile`, {
+          headers: { 'Authorization': `Bearer ${token}` },
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          const user = data.data;
+          document.getElementById('profileName').textContent = user.name;
+          document.getElementById('profileEmail').textContent = user.email;
+          document.getElementById('profilePlan').textContent = user.plan;
+          document.getElementById('userProfile').style.display = 'block';
+          document.getElementById('login-form').style.display = 'none';
+          document.getElementById('register-form').style.display = 'none';
+        }
+      } catch (error) {
+        console.error('Failed to load profile:', error);
+      }
+    }
+
+    // Logout
+    function logout() {
+      localStorage.removeItem('vpn_token');
+      token = null;
+      document.getElementById('userProfile').style.display = 'none';
+      document.getElementById('login-form').style.display = 'block';
+      document.getElementById('register-form').style.display = 'none';
+      document.getElementById('loginEmail').value = '';
+      document.getElementById('loginPassword').value = '';
+      showMessage('Logged out successfully', 'success');
+    }
+
+    // Show message
+    function showMessage(text, type) {
+      const messageDiv = document.getElementById('authMessage');
+      messageDiv.className = `message ${type}`;
+      messageDiv.textContent = text;
+      setTimeout(() => {
+        messageDiv.textContent = '';
+        messageDiv.className = '';
+      }, 5000);
+    }
+  </script>
+</body>
+</html>
